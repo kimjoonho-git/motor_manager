@@ -433,7 +433,6 @@ void motor_manager::MotorManager::updateControllers(std::optional<uint8_t> seria
 {
     for (uint8_t i = 0; i < number_of_controllers_; ++i) {
         if (!shouldServiceController(i, serial_master_id)) continue;
-        if (!controller_enabled_[i].load(std::memory_order_acquire)) continue;
 
         motor_interface::motor_frame_t controller_status{};
         controllers_[i]->read(controller_status);
@@ -441,12 +440,14 @@ void motor_manager::MotorManager::updateControllers(std::optional<uint8_t> seria
         motor_interface::motor_frame_t pending_command{};
         uint64_t pending_sequence{0};
         bool has_pending_command{false};
+        const bool controller_enabled = controller_enabled_[i].load(std::memory_order_acquire);
 
         {
             std::lock_guard<std::mutex> lock(frame_mutex_);
             status_[i] = controller_status;
 
-            if (controller_status.errorcode == 0 &&
+            if (controller_enabled &&
+                controller_status.errorcode == 0 &&
                 command_sequence_[i] != applied_command_sequence_[i])
             {
                 pending_command = command_[i];
@@ -454,6 +455,8 @@ void motor_manager::MotorManager::updateControllers(std::optional<uint8_t> seria
                 has_pending_command = true;
             }
         }
+
+        if (!controller_enabled) continue;
 
         if (has_pending_command) {
             controllers_[i]->write(pending_command);

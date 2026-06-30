@@ -4,6 +4,12 @@
 
 #include "ethercat/ethercat_controller.hpp"
 
+namespace {
+constexpr uint16_t STATION_ALIAS_REGISTER_ADDRESS = 0x0012;
+constexpr size_t STATION_ALIAS_REGISTER_SIZE = 2;
+constexpr uint16_t STATION_ALIAS_POLL_INTERVAL_CYCLES = 100;
+}  // namespace
+
 void ethercat::EthercatController::initialize(motor_interface::MotorMaster& master, motor_interface::MotorDriver& driver)
 {
     EthercatMaster* m = dynamic_cast<EthercatMaster*>(&master);
@@ -14,6 +20,9 @@ void ethercat::EthercatController::initialize(motor_interface::MotorMaster& mast
 
     slave_config_ = ecrt_master_slave_config(master_->master(), alias_, position_, vendor_id_, product_id_);
     if (!slave_config_) throw std::runtime_error("Failed to create slave config.");
+
+    station_alias_request_ = ecrt_slave_config_create_reg_request(slave_config_, STATION_ALIAS_REGISTER_SIZE);
+    if (!station_alias_request_) throw std::runtime_error("Failed to create station alias register request.");
 
     registerEntries();
 
@@ -146,6 +155,34 @@ void ethercat::EthercatController::read(motor_interface::motor_frame_t& status)
     }
 
     status.controller_index = index_;
+    readStationAliasRegister(status);
+}
+
+void ethercat::EthercatController::readStationAliasRegister(motor_interface::motor_frame_t& status)
+{
+    if (!station_alias_request_) {
+        status.station_alias_register = station_alias_register_;
+        return;
+    }
+
+    const ec_request_state_t state = ecrt_reg_request_state(station_alias_request_);
+    const bool poll_due = station_alias_poll_count_ == 0;
+    station_alias_poll_count_ =
+        static_cast<uint16_t>((station_alias_poll_count_ + 1) % STATION_ALIAS_POLL_INTERVAL_CYCLES);
+
+    if (state == EC_REQUEST_SUCCESS) {
+        station_alias_register_ = EC_READ_U16(ecrt_reg_request_data(station_alias_request_));
+    }
+
+    if (state == EC_REQUEST_UNUSED || state == EC_REQUEST_ERROR || (state == EC_REQUEST_SUCCESS && poll_due)) {
+        ecrt_reg_request_read(
+            station_alias_request_,
+            STATION_ALIAS_REGISTER_ADDRESS,
+            STATION_ALIAS_REGISTER_SIZE
+        );
+    }
+
+    status.station_alias_register = station_alias_register_;
 }
 
 void ethercat::EthercatController::writeData(const motor_interface::entry_table_t* rx_interfaces, uint8_t number_of_rx_interfaces)
