@@ -30,6 +30,8 @@ public:
     int32_t velocity(const double value) override;
 
     int16_t torque(const double value) override;
+
+    bool supportsStationAliasRegister() const override { return true; }
 };
 
 } // namespace minas

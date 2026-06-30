@@ -128,6 +128,7 @@ void motor_manager::MotorManager::loadConfigurations(const std::string& config_f
                 s_cfg.driver_id = slaves[i]["driver_id"].as<uint8_t>();
                 s_cfg.alias = slaves[i]["alias"].as<uint16_t>();
                 s_cfg.position = slaves[i]["position"].as<uint16_t>();
+                s_cfg.ring_position = i;
                 s_cfg.vendor_id = slaves[i]["vendor_id"].as<uint32_t>();
                 s_cfg.product_id = slaves[i]["product_id"].as<uint32_t>();
                 s_cfg.profile_mode = slaves[i]["profile_mode"].as<int8_t>();
@@ -227,6 +228,7 @@ void motor_manager::MotorManager::loadConfigurations(const std::string& config_f
         d_cfg.pulse_per_revolution = d["pulse_per_revolution"].as<uint32_t>();
         d_cfg.rated_torque = d["rated_torque"].as<double>();
         d_cfg.unit_torque = d["unit_torque"].as<double>();
+        d_cfg.rated_current = d["rated_current"] ? d["rated_current"].as<double>() : 0.0;
         d_cfg.lower = d["lower"].as<double>();
         d_cfg.upper = d["upper"].as<double>();
         d_cfg.speed = d["speed"].as<double>();

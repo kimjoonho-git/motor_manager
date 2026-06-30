@@ -95,6 +95,7 @@ Declared in `include/motor_interface/motor_driver.hpp`.
 | `pulse_per_revolution` | `uint32_t` | Encoder scale for position/velocity conversion. |
 | `rated_torque` | `double` | Rated torque used by torque conversion. |
 | `unit_torque` | `double` | Raw torque unit scale. |
+| `rated_current` | `double` | Rated current in amperes for `0x6078` current conversion. |
 | `lower` / `upper` | `double` | Software position limits. |
 | `speed` | `double` | Maximum speed parameter. |
 | `acceleration` / `deceleration` | `double` | Maximum acceleration/deceleration parameters. |
@@ -145,6 +146,7 @@ These IDs are used by driver YAML files and `motor_frame_t::target_interface_id`
 | `ID_CURRENT_POSITION` | `6` | Actual position. |
 | `ID_CURRENT_VELOCITY` | `7` | Actual velocity. |
 | `ID_CURRENT_TORQUE` | `8` | Actual torque. |
+| `ID_CURRENT_ACTUAL` | `12` | Actual current. |
 | `ID_OPERATING_MODE` | `30` | Operation mode object. |
 | `ID_MAX_TORQUE` | `50` | Max torque parameter. |
 | `ID_MIN_POSITION_LIMIT` | `51` | Minimum software position limit. |

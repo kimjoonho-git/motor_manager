@@ -1,6 +1,8 @@
 #ifndef ETHERCAT_ETHERCAT_CONTROLLER_HPP_
 #define ETHERCAT_ETHERCAT_CONTROLLER_HPP_
 
+#include <string>
+
 #include "motor_interface/motor_controller.hpp"
 #include "ethercat/ethercat_master.hpp"
 
@@ -12,6 +14,7 @@ public:
     : motor_interface::MotorController(config)
     , alias_(config.alias)
     , position_(config.position)
+    , ring_position_(config.ring_position)
     , vendor_id_(config.vendor_id)
     , product_id_(config.product_id) {}
 
@@ -38,6 +41,8 @@ private:
 
     void readStationAliasRegister(motor_interface::motor_frame_t& status);
 
+    void readDriverName();
+
     void addSlaveConfigSdos();
 
     void addSlaveConfigPdos();
@@ -56,9 +61,13 @@ private:
 
     uint16_t station_alias_poll_count_{0};
 
+    std::string driver_name_;
+
     const uint16_t alias_;
 
     const uint16_t position_;
+
+    const uint16_t ring_position_;
 
     const uint32_t vendor_id_;
 

@@ -29,6 +29,7 @@ inline constexpr uint8_t ID_CURRENT_TORQUE   = 8;
 inline constexpr uint8_t ID_TARGET_KP        = 9;
 inline constexpr uint8_t ID_TARGET_KD        = 10;
 inline constexpr uint8_t ID_CURRENT_TEMPERATURE = 11;
+inline constexpr uint8_t ID_CURRENT_ACTUAL   = 12;
 
 inline constexpr uint8_t ID_OPERATING_MODE = 30;
 
@@ -67,6 +68,7 @@ struct driver_config_t {
     uint32_t pulse_per_revolution;
     double rated_torque;
     double unit_torque;
+    double rated_current;
     double lower;
     double upper;
     double speed;
@@ -182,6 +184,13 @@ public:
     int8_t profile_velocity_value() const { return config_.profile_velocity_value; }
 
     int8_t profile_torque_value() const { return config_.profile_torque_value; }
+
+    double current(const int16_t value) const
+    {
+        return static_cast<double>(value) / 1000.0 * config_.rated_current;
+    }
+
+    virtual bool supportsStationAliasRegister() const { return false; }
 
     const serial_protocol_config_t& serial_protocol() const { return serial_protocol_; }
 

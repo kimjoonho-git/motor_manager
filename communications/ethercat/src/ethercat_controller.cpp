@@ -8,6 +8,7 @@ namespace {
 constexpr uint16_t STATION_ALIAS_REGISTER_ADDRESS = 0x0012;
 constexpr size_t STATION_ALIAS_REGISTER_SIZE = 2;
 constexpr uint16_t STATION_ALIAS_POLL_INTERVAL_CYCLES = 100;
+constexpr uint16_t MAX_SLAVE_SCAN_COUNT = 256;
 }  // namespace
 
 void ethercat::EthercatController::initialize(motor_interface::MotorMaster& master, motor_interface::MotorDriver& driver)
@@ -21,8 +22,12 @@ void ethercat::EthercatController::initialize(motor_interface::MotorMaster& mast
     slave_config_ = ecrt_master_slave_config(master_->master(), alias_, position_, vendor_id_, product_id_);
     if (!slave_config_) throw std::runtime_error("Failed to create slave config.");
 
-    station_alias_request_ = ecrt_slave_config_create_reg_request(slave_config_, STATION_ALIAS_REGISTER_SIZE);
-    if (!station_alias_request_) throw std::runtime_error("Failed to create station alias register request.");
+    readDriverName();
+
+    if (driver_->supportsStationAliasRegister()) {
+        station_alias_request_ = ecrt_slave_config_create_reg_request(slave_config_, STATION_ALIAS_REGISTER_SIZE);
+        if (!station_alias_request_) throw std::runtime_error("Failed to create station alias register request.");
+    }
 
     registerEntries();
 
@@ -144,18 +149,54 @@ void ethercat::EthercatController::read(motor_interface::motor_frame_t& status)
             status.errorcode = motor_interface::value<uint16_t>(e.data);
         } else if (e.id == motor_interface::ID_CURRENT_POSITION) {
             int32_t value = motor_interface::value<int32_t>(tx_interfaces_[i].data);
+            status.position_raw = value;
             status.position = driver_->position(value);
         } else if (e.id == motor_interface::ID_CURRENT_VELOCITY) {
-            status.velocity = driver_->velocity(motor_interface::value<int32_t>(e.data));
+            int32_t value = motor_interface::value<int32_t>(e.data);
+            status.velocity_raw = value;
+            status.velocity = driver_->velocity(value);
         } else if (e.id == motor_interface::ID_CURRENT_TORQUE) {
-            status.torque = driver_->torque(motor_interface::value<int16_t>(e.data));
+            int16_t value = motor_interface::value<int16_t>(e.data);
+            status.torque_raw = value;
+            status.torque = driver_->torque(value);
+        } else if (e.id == motor_interface::ID_CURRENT_ACTUAL) {
+            int16_t value = motor_interface::value<int16_t>(e.data);
+            status.current_raw = value;
+            status.current = driver_->current(value);
         } else {
             throw std::runtime_error("Invalid TX interface ID.");
         }
     }
 
     status.controller_index = index_;
+    status.driver_name = driver_name_;
     readStationAliasRegister(status);
+}
+
+void ethercat::EthercatController::readDriverName()
+{
+    ec_slave_info_t slave_info{};
+    if (ecrt_master_get_slave(master_->master(), ring_position_, &slave_info) == 0) {
+        driver_name_ = slave_info.name;
+    }
+
+    for (uint16_t ring_position = 0; ring_position < MAX_SLAVE_SCAN_COUNT; ++ring_position) {
+        ec_slave_info_t candidate{};
+        if (ecrt_master_get_slave(master_->master(), ring_position, &candidate) != 0) {
+            break;
+        }
+
+        if (candidate.vendor_id != vendor_id_ || candidate.product_code != product_id_) {
+            continue;
+        }
+
+        const bool matches_alias = alias_ != 0 && candidate.alias == alias_;
+        const bool matches_position = alias_ == 0 && candidate.position == position_;
+        if ((matches_alias || matches_position) && candidate.name[0] != '\0') {
+            driver_name_ = candidate.name;
+            return;
+        }
+    }
 }
 
 void ethercat::EthercatController::readStationAliasRegister(motor_interface::motor_frame_t& status)
