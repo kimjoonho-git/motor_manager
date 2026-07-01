@@ -36,6 +36,18 @@ enum class DriverType {
     Unitree
 };
 
+struct EthercatStatus {
+    uint8_t master_id{};
+    bool master_active{false};
+    bool link_up{false};
+    uint32_t slaves_responding{0};
+    uint32_t al_states{0};
+    uint32_t domain_working_counter{0};
+    uint8_t domain_wc_state{0};
+    std::string phase{};
+    std::string state_text{};
+};
+
 inline CommunicationType toCommunicationType(const std::string& type) {
     if (type == "ethercat") return CommunicationType::Ethercat;
     if (type == "canopen") return CommunicationType::Canopen;
@@ -55,7 +67,7 @@ inline DriverType toDriverType(const std::string& type) {
 
 class MotorManager {
 public:
-    explicit MotorManager(const std::string& config_file);
+    explicit MotorManager(const std::string& config_file, bool auto_enable = true);
 
     virtual ~MotorManager();
 
@@ -74,6 +86,8 @@ public:
     uint32_t period() const { return period_; }
 
     uint8_t number_of_controllers() const { return number_of_controllers_; }
+
+    std::vector<EthercatStatus> ethercat_statuses() const;
 
 private:
     void loadConfigurations(const std::string& config_file);
@@ -133,6 +147,8 @@ private:
     std::atomic<bool> controller_disabled_[motor_interface::MAX_CONTROLLER_SIZE]{};
 
     std::atomic<bool> on_disabled_{false};
+
+    std::atomic<bool> auto_enable_{true};
 
     std::atomic<bool> running_{true};
 

@@ -1,11 +1,25 @@
 #ifndef ETHERCAT_ETHERCAT_MASTER_HPP_
 #define ETHERCAT_ETHERCAT_MASTER_HPP_
 
+#include <cstdint>
+#include <string>
+
 #include "ecrt.h"
 
 #include "motor_interface/motor_master.hpp"
 
 namespace ethercat {
+
+struct EthercatMasterStatus {
+    bool master_active{false};
+    bool link_up{false};
+    uint32_t slaves_responding{0};
+    uint32_t al_states{0};
+    uint32_t domain_working_counter{0};
+    uint8_t domain_wc_state{0};
+    std::string phase{};
+    std::string state_text{};
+};
 
 class EthercatMaster : public motor_interface::MotorMaster {
 public:
@@ -29,6 +43,8 @@ public:
 
     virtual void save_clock() override;
 
+    EthercatMasterStatus status() const;
+
     ec_master_t* master() const { return master_; }
 
     ec_domain_t* domain() const { return domain_; }
@@ -45,6 +61,8 @@ private:
     uint8_t* domain_pd_{nullptr};
 
     const unsigned int master_index_{0};
+
+    bool active_{false};
 };
 
 } // namespace ethercat

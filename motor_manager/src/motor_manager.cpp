@@ -82,8 +82,10 @@ uint8_t readControllerIndex(const YAML::Node& slave_node)
 
 } // namespace
 
-motor_manager::MotorManager::MotorManager(const std::string& config_file)
+motor_manager::MotorManager::MotorManager(const std::string& config_file, bool auto_enable)
 {
+    auto_enable_.store(auto_enable, std::memory_order_release);
+
     loadConfigurations(config_file);
 
     initialize();
@@ -420,6 +422,31 @@ void motor_manager::MotorManager::read(motor_interface::motor_frame_t* status)
     }
 }
 
+std::vector<motor_manager::EthercatStatus> motor_manager::MotorManager::ethercat_statuses() const
+{
+    std::vector<EthercatStatus> statuses;
+
+    for (const auto& m_iter : masters_) {
+        const auto* master = dynamic_cast<const ethercat::EthercatMaster*>(m_iter.second.get());
+        if (!master) continue;
+
+        const ethercat::EthercatMasterStatus master_status = master->status();
+        statuses.push_back(EthercatStatus{
+            m_iter.first,
+            master_status.master_active,
+            master_status.link_up,
+            master_status.slaves_responding,
+            master_status.al_states,
+            master_status.domain_working_counter,
+            master_status.domain_wc_state,
+            master_status.phase,
+            master_status.state_text,
+        });
+    }
+
+    return statuses;
+}
+
 void motor_manager::MotorManager::request_stop()
 {
     on_disabled_.store(true, std::memory_order_release);
@@ -583,8 +610,10 @@ void motor_manager::MotorManager::run()
                 break;
             } else if (on_disabled_.load(std::memory_order_acquire)) {
                 disableControllers(std::nullopt);
-            } else {
+            } else if (auto_enable_.load(std::memory_order_acquire)) {
                 enableControllers(std::nullopt);
+                updateControllers(std::nullopt);
+            } else {
                 updateControllers(std::nullopt);
             }
 
